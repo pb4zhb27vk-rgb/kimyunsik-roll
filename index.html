@@ -62,7 +62,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <script>
 {
 const items=[
-  {t:'으르렁 교차편집',d:'2:28',c:['#222','#111'],src:'v1.mp4',poster:'poster.jpg'},
+  {t:'김윤식',d:'',c:['#222','#111'],yt:'https://youtube.com/shorts/lSZfmFX3mmg'},
   {t:'두 번째 영상',d:'샘플 · 1:15',c:['#f4c6d7','#e86a92']},
   {t:'세 번째 영상',d:'샘플 · 0:58',c:['#ffd88a','#f08a4b']},
   {t:'네 번째 영상',d:'샘플 · 2:03',c:['#b9d4ff','#5a7bff']},
@@ -77,7 +77,7 @@ const pad=n=>String(n).padStart(3,'0');
 const ease=x=>1-(1-x)**3;
 
 function build(){
-  stage.innerHTML=items.map((it,i)=>`<div class="card" data-i="${i}">${it.poster?`<img class="art" src="${it.poster}" alt="" style="object-position:50% 22%">`:it.src?`<video src="${it.src}#t=0.5" muted playsinline preload="metadata"></video>`:`<div class="art" style="background:linear-gradient(160deg,${it.c[0]},${it.c[1]})">${pad(i+1)}</div>`}<div class="play"></div><div class="txt"><b>${esc(it.t)}</b><span>${esc(it.d)}</span></div></div>`).join('');
+  stage.innerHTML=items.map((it,i)=>`<div class="card" data-i="${i}">${(it.poster||ytId(it.yt))?`<img class="art" src="${it.poster||`https://i.ytimg.com/vi/${ytId(it.yt)}/oar2.jpg`}" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${ytId(it.yt)}/hqdefault.jpg'" alt="" style="object-position:50% 22%">`:it.src?`<video src="${it.src}#t=0.5" muted playsinline preload="metadata"></video>`:`<div class="art" style="background:linear-gradient(160deg,${it.c[0]},${it.c[1]})">${pad(i+1)}</div>`}<div class="play"></div><div class="txt"><b>${esc(it.t)}</b><span>${esc(it.d)}</span></div></div>`).join('');
   cards=[...stage.children].map(el=>({el,txt:el.querySelector('.txt')}));
   numIn.innerHTML=items.map((_,i)=>`<i>${pad(i+1)}</i>`).join('');
   size();
@@ -170,6 +170,7 @@ function addFiles(fs,start){
     const j=start+k;if(j<items.length)items[j]=it;else items.push(it)});
   build();t=start;
 }
+if(EMBED)document.querySelector('footer label').style.visibility='hidden';
 build();frame();
 }
 </script>
