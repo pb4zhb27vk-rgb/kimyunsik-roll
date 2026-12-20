@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>김윤식</title>
+<meta name="claude:search" content="A dark full-screen video roll where 4:3 video cards are stacked vertically. Drag, flick, scroll the wheel or use arrow keys to slide through them; the counter moves in step with the slider. Click the centre card to play it in a full-screen player, and put your own video file into any numbered card. Similar to a shorts or reels browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Noto+Sans+KR:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f2f2ee;--dim:#8a8a85;--acc:#d9f7a8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight","Noto Sans KR",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;touch-action:none;cursor:grab}
+#stage.drag{cursor:grabbing}
+.card{position:absolute;left:50%;top:50%;width:var(--w);height:var(--h);margin:calc(var(--h)/-2) 0 0 calc(var(--w)/-2);border-radius:14px;overflow:hidden;background:#111;will-change:transform,opacity}
+.card video,.card .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.art{display:grid;place-items:center;font:700 clamp(64px,14vh,140px)/1 "Inter Tight",sans-serif;color:rgba(0,0,0,.18)}
+.card .shade{position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.65))}
+.txt{display:none;position:absolute;left:16px;right:16px;bottom:16px;will-change:transform,opacity}
+.txt b{display:block;font:700 clamp(20px,3.2vh,28px)/1.1 "Noto Sans KR",sans-serif;letter-spacing:-.02em}
+.txt span{font-size:13px;color:rgba(255,255,255,.75)}
+.play{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.9);display:grid;place-items:center;opacity:0;transition:opacity .2s}
+.card.on .play{opacity:1}
+.play::after{content:"";border-left:13px solid #000;border-top:8px solid transparent;border-bottom:8px solid transparent;margin-left:3px}
+header,footer{position:fixed;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:20px clamp(16px,4vw,40px);z-index:2;pointer-events:none}
+header{top:0}footer{bottom:0}
+header h1{margin:0;font:700 18px/1 "Noto Sans KR",sans-serif;letter-spacing:-.01em}
+header p,footer p{margin:0;color:var(--dim);font-size:13px}
+.side{position:fixed;top:50%;transform:translateY(-50%);z-index:2;font-size:clamp(15px,2vw,20px);font-weight:500;pointer-events:none}
+#lab{left:clamp(16px,4vw,40px)}
+#cnt{right:clamp(16px,4vw,40px);display:flex;gap:14px;align-items:center;font-variant-numeric:tabular-nums}
+#cnt .num{display:inline-block;height:1.2em;overflow:hidden;vertical-align:top}
+#cnt .num i{display:block;font-style:normal;will-change:transform}
+button,label.btn{pointer-events:auto;font:500 14px/1 inherit;font-family:inherit;color:var(--ink);background:#1b1b1b;border:1px solid #333;border-radius:99px;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+button:hover,label.btn:hover{background:#262626}
+button:focus-visible,label.btn:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.nav{display:flex;gap:8px}
+.nav button{width:44px;padding:0;justify-content:center;font-size:18px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+#player{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.92);display:none;place-items:center;padding:56px 16px 24px}
+#player.open{display:grid}
+#player video{max-width:min(100%,900px);max-height:100%;border-radius:12px;background:#000}
+#player .empty{max-width:380px;text-align:center;color:var(--dim)}
+#player .empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:8px}
+#close{position:absolute;top:12px;right:12px}
+@media(max-width:600px){.side#lab{display:none}#cnt{top:auto;bottom:84px;transform:none;right:16px}}
+@media(prefers-reduced-motion:reduce){.play{transition:none}}
+</style>
+</head>
+<body>
+<header><h1>김윤식</h1><p>영상 6개 · 2번부터는 샘플</p></header>
+<div id="stage" tabindex="0" aria-label="영상 목록. 위아래로 드래그하거나 화살표 키로 이동, Enter로 재생"></div>
+<div class="side" id="lab">Archive</div>
+<div class="side" id="cnt"><span>→</span><span class="num"><i id="numIn"></i></span></div>
+<footer>
+  <label class="btn"><span id="fl">＋ 001번에 영상 넣기</span><input type="file" id="file" accept="video/*" multiple></label>
+  <div class="nav"><button id="prev" aria-label="이전 영상">↑</button><button id="next" aria-label="다음 영상">↓</button></div>
+</footer>
+<div id="player" role="dialog" aria-modal="true" aria-label="영상 재생"><button id="close">닫기 ✕</button><div id="pbody"></div></div>
+<script>
+{
+const items=[
+  {t:'으르렁 교차편집',d:'2:28',c:['#222','#111'],src:'v1.mp4',poster:'poster.jpg'},
+  {t:'두 번째 영상',d:'샘플 · 1:15',c:['#f4c6d7','#e86a92']},
+  {t:'세 번째 영상',d:'샘플 · 0:58',c:['#ffd88a','#f08a4b']},
+  {t:'네 번째 영상',d:'샘플 · 2:03',c:['#b9d4ff','#5a7bff']},
+  {t:'다섯 번째 영상',d:'샘플 · 0:37',c:['#e9e4d4','#9a917a']},
+  {t:'여섯 번째 영상',d:'샘플 · 1:44',c:['#c8b6ff','#7b5cd6']}
+];
+const stage=document.getElementById('stage'),numIn=document.getElementById('numIn');
+const player=document.getElementById('player'),pbody=document.getElementById('pbody');
+let cards=[],p=0,t=0,W=0,H=0,step=0;const fl=document.getElementById('fl');
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const pad=n=>String(n).padStart(3,'0');
+const ease=x=>1-(1-x)**3;
+
+function build(){
+  stage.innerHTML=items.map((it,i)=>`<div class="card" data-i="${i}">${it.poster?`<img class="art" src="${it.poster}" alt="" style="object-position:50% 22%">`:it.src?`<video src="${it.src}#t=0.5" muted playsinline preload="metadata"></video>`:`<div class="art" style="background:linear-gradient(160deg,${it.c[0]},${it.c[1]})">${pad(i+1)}</div>`}<div class="play"></div><div class="txt"><b>${esc(it.t)}</b><span>${esc(it.d)}</span></div></div>`).join('');
+  cards=[...stage.children].map(el=>({el,txt:el.querySelector('.txt')}));
+  numIn.innerHTML=items.map((_,i)=>`<i>${pad(i+1)}</i>`).join('');
+  size();
+}
+function size(){
+  W=Math.min(innerWidth*.72,640);H=W*3/4;
+  if(H>innerHeight*.56){H=innerHeight*.56;W=H*4/3}
+  step=H+18;
+  document.documentElement.style.setProperty('--w',W+'px');
+  document.documentElement.style.setProperty('--h',H+'px');
+}
+addEventListener('resize',size);
+const clamp=v=>Math.max(0,Math.min(items.length-1,v));
+
+function frame(){
+  p+=(t-p)*0.14;
+  if(Math.abs(t-p)<.0005)p=t;
+  const cur=Math.round(p);
+  cards.forEach((c,i)=>{
+    const slot=i-p,a=Math.abs(slot);
+    const sc=1-Math.min(a,3)*.1;
+    c.el.style.transform=`translateY(${slot*step*.92}px) scale(${sc})`;
+    c.el.style.opacity=a>3.2?0:1-Math.min(a,3)*.28;
+    c.el.style.zIndex=100-Math.round(a*10);
+    c.txt.style.transform=`translateY(${slot*120}px)`;
+    c.txt.style.opacity=1-ease(Math.min(a/.5,1));
+    c.el.classList.toggle('on',i===cur&&a<.1);
+  });
+  [...numIn.children].forEach(n=>n.style.transform=`translateY(${-p*100}%)`);
+  const lb=`＋ ${pad(cur+1)}번에 영상 넣기`;if(fl.textContent!==lb)fl.textContent=lb;
+  requestAnimationFrame(frame);
+}
+
+// drag / flick
+let down=null,moved=0,lastY=0,lastT=0,vel=0;
+stage.addEventListener('pointerdown',e=>{down={y:e.clientY,t0:t};moved=0;lastY=e.clientY;lastT=performance.now();vel=0;stage.setPointerCapture(e.pointerId);stage.classList.add('drag')});
+stage.addEventListener('pointermove',e=>{
+  if(!down)return;
+  const dy=e.clientY-down.y;moved=Math.max(moved,Math.abs(dy));
+  const now=performance.now(),dt=now-lastT||1;
+  vel=.8*vel+.2*((e.clientY-lastY)/dt);lastY=e.clientY;lastT=now;
+  t=Math.max(-.4,Math.min(items.length-.6,down.t0-dy/step));
+});
+stage.addEventListener('pointerup',e=>{
+  if(!down)return;stage.classList.remove('drag');
+  if(moved<6){
+    const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.card');
+    if(el){const i=+el.dataset.i;i===Math.round(p)?open(i):t=i}
+  }else t=clamp(Math.round(t-vel*0.9*(1000/step)*.25));
+  down=null;
+});
+stage.addEventListener('pointercancel',()=>{down=null;t=clamp(Math.round(t));stage.classList.remove('drag')});
+// wheel
+let wt;
+addEventListener('wheel',e=>{
+  if(player.classList.contains('open'))return;
+  e.preventDefault();
+  t=Math.max(-.3,Math.min(items.length-.7,t+e.deltaY/step));
+  clearTimeout(wt);wt=setTimeout(()=>t=clamp(Math.round(t)),120);
+},{passive:false});
+// keys + buttons
+const go=d=>t=clamp(Math.round(t)+d);
+document.getElementById('prev').onclick=()=>go(-1);
+document.getElementById('next').onclick=()=>go(1);
+addEventListener('keydown',e=>{
+  if(player.classList.contains('open')){if(e.key==='Escape')close();return}
+  if(e.key==='ArrowDown'||e.key==='ArrowRight'){go(1);e.preventDefault()}
+  if(e.key==='ArrowUp'||e.key==='ArrowLeft'){go(-1);e.preventDefault()}
+  if(e.key==='Enter'&&document.activeElement===stage)open(Math.round(p));
+});
+// player
+const EMBED=!/claude|anthropic/.test(location.hostname);
+const ytId=u=>{if(!u)return'';const m=String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);return m?m[1]:''};
+function open(i){
+  const it=items[i];
+  const yid=ytId(it.yt);
+  pbody.innerHTML=yid?(EMBED?`<iframe src="https://www.youtube-nocookie.com/embed/${yid}?autoplay=1&playsinline=1&rel=0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen style="width:min(100%,calc((100vh - 96px)*${it.ar||'9/16'}));aspect-ratio:${it.ar||'9/16'};border:0;border-radius:12px;background:#000"></iframe>`:`<div class="empty"><b>${esc(it.t)}</b><a class="btn" href="https://youtu.be/${yid}" target="_blank" rel="noopener" style="text-decoration:none;justify-content:center;margin-top:12px">유튜브에서 고화질로 보기 ↗</a></div>`):it.src?`<video src="${it.src}"${it.poster?` poster="${it.poster}"`:''} controls autoplay playsinline></video>`:`<div class="empty"><div><b>${esc(it.t)}</b>샘플 카드라 아직 영상이 없어요. 실제 영상을 받으면 여기서 바로 재생돼요. </div><label class="btn" style="margin-top:16px">＋ 이 카드(${pad(i+1)}번)에 영상 넣기<input type="file" accept="video/*" data-fill="${i}"></label></div>`;
+  player.classList.add('open');
+  const v=pbody.querySelector('video');if(v)v.play().catch(()=>{});
+}
+function close(){pbody.innerHTML='';player.classList.remove('open');stage.focus()}
+document.getElementById('close').onclick=close;
+player.addEventListener('click',e=>{if(e.target===player)close()});
+pbody.addEventListener('change',e=>{const inp=e.target.closest('input[data-fill]');if(!inp)return;const fs=[...inp.files],i=+inp.dataset.fill;close();addFiles(fs,i)});
+// add own files
+document.getElementById('file').addEventListener('change',e=>{addFiles([...e.target.files],Math.round(p));e.target.value=''});
+function addFiles(fs,start){
+  if(!fs.length)return;
+  fs.forEach((f,k)=>{const it={t:f.name.replace(/\.[^.]+$/,''),d:'내 영상',c:['#333','#111'],src:URL.createObjectURL(f)};
+    const j=start+k;if(j<items.length)items[j]=it;else items.push(it)});
+  build();t=start;
+}
+build();frame();
+}
+</script>
+</body>
+</html>
